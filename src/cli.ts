@@ -9,7 +9,7 @@ if (command === "list") {
         from tasks t
         join projects p on p.id = t.project_id
         left join features f on f.id = t.feature_id
-        where t.status <> 'done' and ($1::text is null or f.code = $1)
+        where t.status <> 'done' and ($1::text is null or f.code = $1 or p.name = $1)
         order by p.name, t.id`,
         [first ?? null]
     )
@@ -26,22 +26,24 @@ if (command === "list") {
     console.log(task
         ? `${task.ref} [${task.status}] ${task.title}\nVerification: ${task.verification}\nCommit: ${task.commit_hash}`
         : `Task not found: ${first}`)
-} else if (command === "add" && first?.startsWith("FEAT-") && second) {
+} else if (command === "add" && /^[A-Z]+-\d+$/.test(first ?? "") && second) {
     const result = await pool.query(
         `insert into tasks (project_id, feature_id, title, code)
         select f.project_id, f.id, $2,
-            'F' || split_part(f.code, '-', 2) || '-T' || (coalesce(max(substring(t.code from '-T([0-9]+)')::int), 0) + 1)
+            case when f.code like 'CC-%'
+                then 'CCT-' || (select coalesce(max(split_part(code, '-', 2)::int), 0) + 1 from tasks where code like 'CCT-%')
+                else 'F' || split_part(f.code, '-', 2) || '-T' ||
+                    (select coalesce(max(substring(code from '-T([0-9]+)')::int), 0) + 1 from tasks where feature_id = f.id)
+            end
         from features f
-        left join tasks t on t.feature_id = f.id
         where f.code = $1
-        group by f.id
         returning code`,
-        [first, second]
+        [first!, second]
     )
     console.log(result.rows[0] ? `Added ${result.rows[0].code}` : `Feature not found: ${first}`)
 } else if (command === "features") {
     const result = await pool.query(
-        "select code, status, title from features where status <> 'done' order by split_part(code, '-', 2)::int"
+        "select code, status, title from features where status <> 'done' order by project_id, split_part(code, '-', 2)::int"
     )
     for (const feature of result.rows) {
         console.log(`${feature.code} [${feature.status}] ${feature.title}`)
@@ -52,8 +54,11 @@ if (command === "list") {
 } else if (command === "new-feature" && first && second) {
     const result = await pool.query(
         `insert into features (project_id, title, code)
-        select id, $2, 'FEAT-' || (select coalesce(max(split_part(code, '-', 2)::int), 0) + 1 from features)
-        from projects where name = $1
+        select p.id, $2, x.prefix || '-' ||
+            (select coalesce(max(split_part(code, '-', 2)::int), 0) + 1 from features where code like x.prefix || '-%')
+        from projects p
+        cross join lateral (select case when p.name = 'Controle Cartao' then 'CC' else 'FEAT' end as prefix) x
+        where p.name = $1
         returning code`,
         [first, second]
     )
@@ -80,6 +85,9 @@ if (command === "list") {
         [first, second, third ?? null]
     )
     console.log(result.rowCount === 1 ? `Noted ${first}` : `Task not found: ${first}`)
+} else if (command === "new-project" && first && second) {
+    await pool.query("insert into projects (name, kind) values ($1, $2)", [first, second])
+    console.log(`Added project ${first}`)
 } else {
     console.log('Usage: cli.ts list [feature] | show <task> | add <project> "<title>" | start <task> | done <task> | note <task> "<text>" [commit]')
 }

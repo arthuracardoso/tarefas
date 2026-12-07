@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { pool } from "./db.ts"
 
-const data = JSON.parse(await readFile("data/notion.json", "utf8"))
+const data = JSON.parse(await readFile(process.argv[2]!, "utf8"))
 let imported = 0
 
 for (const feature of data.features) {
