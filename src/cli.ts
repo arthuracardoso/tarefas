@@ -1,7 +1,19 @@
+import { readFile } from "node:fs/promises"
 import { pool } from "./db.ts"
 
 const [command, first, second, third] = process.argv.slice(2)
 const byTask = "code = $1 or id::text = $1"
+const isFeature = /^(FEAT|CC)-\d+$/.test(first ?? "")
+const featureFields = new Map([
+    ["priority", "priority"],
+    ["area", "area"],
+    ["start", "start_date"],
+    ["target", "target_date"],
+    ["branch", "branch"],
+    ["pr", "pr"],
+    ["spec", "spec"],
+    ["design", "design"]
+])
 
 if (command === "list") {
     const result = await pool.query(
@@ -15,6 +27,26 @@ if (command === "list") {
     )
     for (const task of result.rows) {
         console.log(`${task.ref} [${task.status}] ${task.project}: ${task.title}`)
+    }
+} else if (command === "show" && isFeature) {
+    const result = await pool.query("select * from features where code = $1", [first])
+    const feature = result.rows[0]
+    if (!feature) {
+        console.log(`Feature not found: ${first}`)
+    } else {
+        console.log(`${feature.code} [${feature.status}] ${feature.title}`)
+        for (const [name, column] of featureFields) {
+            if (feature[column]) console.log(`${name}: ${feature[column]}`)
+        }
+    }
+} else if ((command === "set" || command === "load") && isFeature && second && third !== undefined) {
+    const column = featureFields.get(second)
+    if (!column) {
+        console.log(`Unknown field: ${second}. Use one of: ${[...featureFields.keys()].join(", ")}`)
+    } else {
+        const value = command === "load" ? await readFile(third, "utf8") : third
+        const result = await pool.query(`update features set ${column} = $2 where code = $1`, [first, value || null])
+        console.log(result.rowCount === 1 ? `${first} ${second} saved` : `Feature not found: ${first}`)
     }
 } else if (command === "show" && first) {
     const result = await pool.query(
@@ -89,7 +121,11 @@ if (command === "list") {
     await pool.query("insert into projects (name, kind) values ($1, $2)", [first, second])
     console.log(`Added project ${first}`)
 } else {
-    console.log('Usage: cli.ts list [feature] | show <task> | add <project> "<title>" | start <task> | done <task> | note <task> "<text>" [commit]')
+    console.log(`Usage: cli.ts <command>
+  list [feature or project] | show <task or feature> | features
+  add <project or feature> "<title>" | start <task> | done <task> | note <task> "<text>" [commit]
+  new-project <name> <work|personal> | new-feature <project> "<title>" | feature <code> <status>
+  set <feature> <field> "<value>" | load <feature> <spec|design> <file>`)
 }
 
 await pool.end()
