@@ -11,6 +11,8 @@ const nextStatus: Record<Status, Status> = {
 export default function App() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [projects, setProjects] = useState<Project[]>([])
+  const [projectFilter, setProjectFilter] = useState("all")
+  const [kindFilter, setKindFilter] = useState("all")
 
   useEffect(() => {
     fetch("/api/tasks")
@@ -44,6 +46,13 @@ export default function App() {
     setTasks([...tasks, created])
   }
 
+  const visibleTasks = tasks.filter((task) => {
+    const project = projects.find((p) => p.id === task.projectId)
+    const matchesProject = projectFilter === "all" || task.projectId === Number(projectFilter)
+    const matchesKind = kindFilter === "all" || project?.kind === kindFilter
+    return matchesProject && matchesKind
+  })
+
   return (
     <main>
       <form action={createTask}>
@@ -57,11 +66,20 @@ export default function App() {
         </select>
         <button type="submit">Add</button>
       </form>
+      <select value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)}>
+        <option value="all">All Projects</option>
+        {projects.map((project) => (<option key={project.id} value={project.id}>{project.name}</option>))}
+      </select>
+      <select value={kindFilter} onChange={(event) => setKindFilter(event.target.value)}>
+        <option value="all">All Kinds</option>
+        <option value="work">Work</option>
+        <option value="personal">Personal</option>
+      </select>
       {statuses.map((status) => (
         <section key={status}>
           <h2>{status}</h2>
           <ul>
-            {tasks
+            {visibleTasks
               .filter((task) => task.status === status)
               .map((task) => (
                 <li key={task.id}>
