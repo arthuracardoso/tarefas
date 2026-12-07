@@ -13,5 +13,11 @@ export interface Task {
     id: number,
     title: string,
     status: Status,
+    dueDate: Date | null
+}
+
+export interface NewTask {
+    projectId: number,
+    title: string,
     dueDate?: Date
 }
