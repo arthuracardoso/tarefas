@@ -2,8 +2,16 @@ import Fastify from "fastify"
 import type { QueryResultRow } from "pg"
 import { pool } from "./db.ts"
 import type { Feature, FeatureChanges, NewFeature, NewTask, Project, Task, TaskChanges } from "./types.ts"
+import fastifyStatic from "@fastify/static"
+import { fileURLToPath } from "node:url"
 
-const app = Fastify({ logger: true, ajv: { customOptions: { removeAdditional: false } } })
+const app = Fastify({
+    logger: true,
+    ajv: { customOptions: { removeAdditional: false} },
+    rewriteUrl: request => request.url!.replace(/^\/api/,"")
+})
+
+await app.register(fastifyStatic, { root: fileURLToPath( new URL("../web/dist", import.meta.url))})
 
 const taskColumns = `id, project_id as "projectId", feature_id as "featureId", code, title, status,
     due_date as "dueDate", verification, commit_hash as "commit"`
@@ -222,4 +230,4 @@ app.delete<{ Params: { id: number } }>(
     }
 )
 
-await app.listen({ port: 3333 })
+await app.listen({ port: 3333, host: process.env.HOST ?? "localhost" })
