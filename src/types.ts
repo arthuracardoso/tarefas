@@ -34,7 +34,8 @@ export interface Task {
     status: Status,
     dueDate: string | null,
     verification: string | null,
-    commit: string | null
+    commit: string | null,
+    tagProjectId: number | null
 }
 
 export interface NewTask {
@@ -42,7 +43,8 @@ export interface NewTask {
     title: string,
     status?: Status,
     featureId?: number | null,
-    dueDate?: string
+    dueDate?: string,
+    tagProjectId?: number | null
 }
 
 export interface NewFeature {
@@ -51,5 +53,5 @@ export interface NewFeature {
     status?: FeatureStatus
 }
 
-export type TaskChanges = Partial<Pick<Task, "title" | "status" | "dueDate" | "verification" | "commit">>
+export type TaskChanges = Partial<Pick<Task, "title" | "status" | "dueDate" | "verification" | "commit" | "tagProjectId">>
 export type FeatureChanges = Partial<Omit<Feature, "id" | "projectId" | "code">>

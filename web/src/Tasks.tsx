@@ -9,14 +9,16 @@ interface TaskCardProps {
   task: Task
   project: Project | undefined
   feature: Feature | undefined
+  tag: Project | undefined
 }
 
-export function TaskCard({ task, project, feature }: TaskCardProps) {
+export function TaskCard({ task, project, feature, tag }: TaskCardProps) {
   return (
     <>
       <div className="labels">
         {project && <span className="label" style={{ background: projectColor(project.id) }}>{project.name}</span>}
         {feature && <span className="label feature" title={feature.title}>{feature.code}</span>}
+        {tag && <span className="label tag" style={{ color: projectColor(tag.id) }}>{tag.name}</span>}
       </div>
       <p>{task.title}</p>
       <footer>
@@ -42,11 +44,12 @@ export function TaskComposer({ projects, features, initialProject, onAdd, onClos
   const [title, setTitle] = useState("")
   const [projectId, setProjectId] = useState(initialProject)
   const [featureId, setFeatureId] = useState("")
+  const [tagId, setTagId] = useState("")
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!title.trim() || projectId === undefined) return
-    const added = await onAdd({ projectId, title: title.trim(), featureId: featureId ? Number(featureId) : null })
+    const added = await onAdd({ projectId, title: title.trim(), featureId: featureId ? Number(featureId) : null, tagProjectId: tagId ? Number(tagId) : null })
     if (added) setTitle("")
   }
 
@@ -71,6 +74,10 @@ export function TaskComposer({ projects, features, initialProject, onAdd, onClos
           <option key={feature.id} value={feature.id}>{feature.code} {feature.title}</option>
         ))}
       </select>
+      <select aria-label="Tag" value={tagId} onChange={(event) => setTagId(event.target.value)}>
+        <option value="">No tag</option>
+        {projects.map((project) => (<option key={project.id} value={project.id}>{project.name}</option>))}
+      </select>
       <div className="actions">
         <button type="submit" className="primary">Add card</button>
         <button type="button" onClick={onClose}>Cancel</button>
@@ -83,18 +90,20 @@ interface TaskDialogProps {
   task: Task
   project: Project | undefined
   feature: Feature | undefined
+  projects: Project[]
   onSave: (changes: TaskChanges) => Promise<boolean>
   onDelete: () => Promise<boolean>
   onClose: () => void
 }
 
-export function TaskDialog({ task, project, feature, onSave, onDelete, onClose }: TaskDialogProps) {
+export function TaskDialog({ task, project, feature, projects, onSave, onDelete, onClose }: TaskDialogProps) {
   const [original] = useState(task)
   const [title, setTitle] = useState(task.title)
   const [status, setStatus] = useState(task.status)
   const [dueDate, setDueDate] = useState(task.dueDate ?? "")
   const [verification, setVerification] = useState(task.verification ?? "")
   const [commit, setCommit] = useState(task.commit ?? "")
+  const [tagId, setTagId] = useState(String(task.tagProjectId ?? ""))
 
   async function save() {
     const changes: TaskChanges = {}
@@ -103,6 +112,7 @@ export function TaskDialog({ task, project, feature, onSave, onDelete, onClose }
     if (dueDate !== (original.dueDate ?? "")) changes.dueDate = dueDate || null
     if (verification !== (original.verification ?? "")) changes.verification = verification || null
     if (commit !== (original.commit ?? "")) changes.commit = commit || null
+    if (tagId !== String(original.tagProjectId ?? "")) changes.tagProjectId = tagId ? Number(tagId) : null
     return Object.keys(changes).length === 0 || onSave(changes)
   }
 
@@ -124,6 +134,12 @@ export function TaskDialog({ task, project, feature, onSave, onDelete, onClose }
           <input type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
         </label>
       </div>
+      <label>Tag
+        <select value={tagId} onChange={(event) => setTagId(event.target.value)}>
+          <option value= "">No tag</option>
+          {projects.map((project) => (<option key={project.id} value={project.id}>{project.name}</option>))}
+        </select>
+      </label>
       <label>Verification
         <textarea rows={8} value={verification} onChange={(event) => setVerification(event.target.value)} />
       </label>

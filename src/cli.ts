@@ -17,16 +17,18 @@ const featureFields = new Map([
 
 if (command === "list") {
     const result = await pool.query(
-        `select coalesce(t.code, '#' || t.id) as ref, p.name as project, t.status, t.title
+        `select coalesce(t.code, '#' || t.id) as ref, p.name as project, tag.name as tag, t.status, t.title
         from tasks t
         join projects p on p.id = t.project_id
+        left join projects tag on tag.id = t.tag_project_id
         left join features f on f.id = t.feature_id
         where t.status <> 'done' and ($1::text is null or f.code = $1 or p.name = $1)
         order by p.name, t.id`,
         [first ?? null]
     )
     for (const task of result.rows) {
-        console.log(`${task.ref} [${task.status}] ${task.project}: ${task.title}`)
+        const tag = task.tag ? `[${task.tag}] ` : ""
+        console.log(`${task.ref} [${task.status}] ${task.project}: ${tag}${task.title}`)
     }
 } else if (command === "show" && isFeature) {
     const result = await pool.query("select * from features where code = $1", [first])
@@ -104,10 +106,12 @@ if (command === "list") {
     )
     const task = result.rows[0]
     console.log(task ? `Added #${task.id}` : `Project not found: ${first}`)
+
 } else if ((command === "start" || command === "done") && first) {
     const status = command === "start" ? "in_progress" : "done"
     const result = await pool.query(`update tasks set status = $2 where ${byTask}`, [first, status])
     console.log(result.rowCount === 1 ? `${first} -> ${status}` : `Task not found: ${first}`)
+
 } else if (command === "note" && first && second) {
     const result = await pool.query(
         `update tasks set
@@ -117,13 +121,24 @@ if (command === "list") {
         [first, second, third ?? null]
     )
     console.log(result.rowCount === 1 ? `Noted ${first}` : `Task not found: ${first}`)
+
+} else if (command === "tag" && first && second) {
+    const result = await pool.query(
+        `update tasks set tag_project_id = p.id
+        from projects p
+        where p.name = $2 and (tasks.code = $1 or tasks.id::text = $1)`,
+        [first, second]
+    )
+    console.log(result.rowCount === 1 ? `${first} tagged ${second}` : "Task or project not found")
+
 } else if (command === "new-project" && first && second) {
     await pool.query("insert into projects (name, kind) values ($1, $2)", [first, second])
     console.log(`Added project ${first}`)
+
 } else {
     console.log(`Usage: cli.ts <command>
   list [feature or project] | show <task or feature> | features
-  add <project or feature> "<title>" | start <task> | done <task> | note <task> "<text>" [commit]
+  add <project or feature> "<title>" | start <task> | done <task> | note <task> "<text>" [commit] | tag <task> <project>
   new-project <name> <work|personal> | new-feature <project> "<title>" | feature <code> <status>
   set <feature> <field> "<value>" | load <feature> <spec|design> <file>`)
 }

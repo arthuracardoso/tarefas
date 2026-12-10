@@ -71,7 +71,7 @@ export default function App() {
     setFeatures((current) => current.map((feature) => (feature.id === id ? updated : feature)))
   })
 
-  const projectOf = (id: number) => projects.find((project) => project.id === id)
+  const projectOf = (id: number | null) => projects.find((project) => project.id === id)
   const featureOf = (id: number | null) => features.find((feature) => feature.id === id)
   const tasksOf = (featureId: number) => tasks.filter((task) => task.featureId === featureId)
 
@@ -115,11 +115,11 @@ export default function App() {
 
       {view === "tasks" ? (
         <Board key="tasks" columns={taskColumns} showEverything={text !== ""}
-          items={tasks.filter((task) => matches(task.projectId, `${task.code ?? `#${task.id}`} ${task.title}`))}
+          items={tasks.filter((task) => matches(task.projectId, `${task.code ?? `#${task.id}`} ${task.title} ${projectOf(task.tagProjectId)?.name ?? ""}`))}
           onMove={(task, status) => void updateTask(task.id, { status })}
           onOpen={(task) => setOpenId(task.id)}
           card={(task) => (
-            <TaskCard task={task} project={projectOf(task.projectId)} feature={featureOf(task.featureId)} />
+            <TaskCard task={task} project={projectOf(task.projectId)} feature={featureOf(task.featureId)} tag={projectOf(task.tagProjectId)}/>
           )}
           composer={(status, close) => (
             <TaskComposer projects={projects} features={features} initialProject={initialProject}
@@ -142,6 +142,7 @@ export default function App() {
       {openTask && (
         <TaskDialog key={openTask.id} task={openTask}
           project={projectOf(openTask.projectId)} feature={featureOf(openTask.featureId)}
+          projects={projects}
           onSave={(changes) => updateTask(openTask.id, changes)}
           onDelete={() => deleteTask(openTask.id)}
           onClose={() => setOpenId(null)} />

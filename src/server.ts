@@ -14,7 +14,7 @@ const app = Fastify({
 await app.register(fastifyStatic, { root: fileURLToPath( new URL("../web/dist", import.meta.url))})
 
 const taskColumns = `id, project_id as "projectId", feature_id as "featureId", code, title, status,
-    due_date as "dueDate", verification, commit_hash as "commit"`
+    due_date as "dueDate", verification, commit_hash as "commit", tag_project_id as "tagProjectId"`
 const featureColumns = `id, project_id as "projectId", code, title, status, spec, design, branch, pr,
     priority, area, start_date as "startDate", target_date as "targetDate"`
 
@@ -23,7 +23,8 @@ const taskFields: Record<string, string> = {
     status: "status",
     dueDate: "due_date",
     verification: "verification",
-    commit: "commit_hash"
+    commit: "commit_hash",
+    tagProjectId: "tag_project_id"
 }
 const featureFields: Record<string, string> = {
     title: "title",
@@ -39,6 +40,7 @@ const featureFields: Record<string, string> = {
 }
 
 const titleSchema = { type: "string", minLength: 1 }
+const tagSchema = { type: ["integer", "null"]}
 const textSchema = { type: ["string", "null"] }
 const dateSchema = { type: ["string", "null"], format: "date" }
 const taskStatusSchema = { type: "string", enum: ["todo", "in_progress", "done"] }
@@ -61,7 +63,8 @@ const newTaskSchema = {
             title: titleSchema,
             status: taskStatusSchema,
             featureId: { type: ["integer", "null"] },
-            dueDate: { type: "string", format: "date" }
+            dueDate: { type: "string", format: "date" },
+            tagProjectId: tagSchema
         }
     }
 }
@@ -88,7 +91,8 @@ const updateTaskSchema = updateSchema({
     status: taskStatusSchema,
     dueDate: dateSchema,
     verification: textSchema,
-    commit: textSchema
+    commit: textSchema,
+    tagProjectId: tagSchema
 })
 
 const updateFeatureSchema = updateSchema({
@@ -141,10 +145,10 @@ app.post<{ Body: NewTask }>(
     "/tasks",
     { schema: newTaskSchema },
     async (request, reply) => {
-        const { projectId, title, status, featureId, dueDate } = request.body
+        const { projectId, title, status, featureId, dueDate, tagProjectId } = request.body
         const result = await pool.query<Task>(
-            `insert into tasks (project_id, feature_id, title, status, due_date, code)
-            select p.id, f.id, $2::text, $3::text, $4::date,
+            `insert into tasks (project_id, feature_id, title, status, due_date, tag_project_id, code)
+            select p.id, f.id, $2::text, $3::text, $4::date, $6::bigint,
                 case
                     when f.code like 'CC-%'
                         then 'CCT-' || (select coalesce(max(split_part(code, '-', 2)::int), 0) + 1 from tasks where code like 'CCT-%')
@@ -156,7 +160,7 @@ app.post<{ Body: NewTask }>(
             left join features f on f.id = $5::bigint and f.project_id = p.id
             where p.id = $1 and ($5::bigint is null or f.id is not null)
             returning ${taskColumns}`,
-            [projectId, title, status ?? "todo", dueDate ?? null, featureId ?? null]
+            [projectId, title, status ?? "todo", dueDate ?? null, featureId ?? null, tagProjectId ?? null]
         )
         if (result.rowCount === 0) {
             reply.code(400)

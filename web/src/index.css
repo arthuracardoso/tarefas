@@ -309,3 +309,7 @@ textarea.document {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 13px;
 }
+
+.label.tag {
+  border: 1px solid currentColor;
+}

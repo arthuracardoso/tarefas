@@ -51,7 +51,7 @@ Requisito: Docker Desktop.
    ```
 
    ```powershell
-   docker compose exec db psql -U tasks -d tasks -f /tmp/sql/001_init.sql -f /tmp/sql/002_seed.sql -f /tmp/sql/003_features.sql -f /tmp/sql/004_feature_details.sql
+   docker compose exec db psql -U tasks -d tasks -f /tmp/sql/001_init.sql -f /tmp/sql/002_seed.sql -f /tmp/sql/003_features.sql -f /tmp/sql/004_feature_details.sql  -f /tmp/sql/005_task_tag.sql
    ```
 
 5. Abra http://localhost:3333
@@ -82,6 +82,7 @@ npx tsx --env-file=.env src/cli.ts list
 | `start <tarefa>` / `done <tarefa>` | muda o status |
 | `note <tarefa> "<texto>" [commit]` | registra a verificação e o commit |
 | `features` | features não concluídas |
+| `tag <tarefa> <projeto>` | marca o projeto a que a tarefa se refere |
 
 ## API
 
